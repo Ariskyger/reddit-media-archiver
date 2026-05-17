@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="de">
+<head>
+    <meta charset="utf-8">
+    <title>Reddit Archive App</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link href="/static/style.css" rel="stylesheet">
+</head>
+<body>
+    <main class="layout">
+        <header class="hero">
+            <div>
+                <p class="eyebrow">Lokaler Downloader · Version 9</p>
+                <h1>Reddit Archive App</h1>
+                <p>Öffentliche User, Subreddits, Bilder, GIFs und Videos lokal archivieren.</p>
+            </div>
+
+            <div class="hero-actions">
+                <form method="post" action="/browser/login">
+                    <button id="loginBtn" type="submit" {% if login_window_open or browser_running %}disabled{% endif %}>{% if login_window_open %}Login open...{% else %}Open Reddit Login{% endif %}</button>
+                </form>
+
+                <form method="post" action="/browser/session-check">
+                    <button id="sessionBtn" type="submit" {% if login_window_open or browser_running %}disabled{% endif %}>Check Session</button>
+                </form>
+
+                <form method="post" action="/download/browser/start">
+                    <button id="browserStartBtn" class="primary" type="submit" {% if browser_running or login_window_open %}disabled{% endif %}>
+                        {% if browser_running %}Browser läuft...{% else %}Start Browser Mode{% endif %}
+                    </button>
+                </form>
+
+                <form method="post" action="/download/browser/stop">
+                    <button id="browserStopBtn" class="danger" type="submit" {% if not browser_running %}disabled{% endif %}>Stop Browser Mode</button>
+                </form>
+
+                <form method="post" action="/download/start">
+                    <button id="galleryStartBtn" type="submit" {% if is_running %}disabled{% endif %}>
+                        {% if is_running %}gallery-dl läuft...{% else %}Start gallery-dl{% endif %}
+                    </button>
+                </form>
+
+                <form method="post" action="/download/stop">
+                    <button id="galleryStopBtn" class="danger" type="submit" {% if not is_running %}disabled{% endif %}>Stop gallery-dl</button>
+                </form>
+            </div>
+        </header>
+
+        <section class="notice">
+            <strong>Recommendation:</strong> Für NSFW-Inhalte zuerst „Open Reddit Login“ nutzen, im Browser anmelden, Fenster vollständig schließen. Danach sollte der Browser-Modus automatisch wieder anklickbar sein.
+            Es werden nur Inhalte geladen, die der Browser normal anzeigen darf.
+        </section>
+
+        <section class="mini-status">
+            Current run processes a maximum of <strong>{{ target_limit_per_run }}</strong> targets. Increase the value in settings if you want to process more users/subreddits per run.
+        </section>
+
+        <section class="card">
+            <h2>Einstellungen</h2>
+            <form method="post" action="/settings" class="settings-grid">
+                <label class="wide">
+                    Download-Ordner
+                    <input name="download_dir" value="{{ download_dir }}" placeholder="H:\RedditArchive">
+                </label>
+
+                <label>
+                    Sortieren nach
+                    <select name="reddit_sort" id="reddit_sort">
+                        <option value="best" {% if reddit_sort == "best" %}selected{% endif %}>Beste</option>
+                        <option value="hot" {% if reddit_sort == "hot" %}selected{% endif %}>Heiß</option>
+                        <option value="new" {% if reddit_sort == "new" %}selected{% endif %}>Neu</option>
+                        <option value="top" {% if reddit_sort == "top" %}selected{% endif %}>Top</option>
+                        <option value="rising" {% if reddit_sort == "rising" %}selected{% endif %}>Aufsteigend</option>
+                    </select>
+                </label>
+
+                <label>
+                    Zeitraum
+                    <select name="reddit_time" id="reddit_time">
+                        <option value="day" {% if reddit_time == "day" %}selected{% endif %}>Heute</option>
+                        <option value="week" {% if reddit_time == "week" %}selected{% endif %}>Letzte 7 Tage</option>
+                        <option value="month" {% if reddit_time == "month" %}selected{% endif %}>Letzte 30 Tage</option>
+                        <option value="year" {% if reddit_time == "year" %}selected{% endif %}>Dieses Jahr</option>
+                        <option value="all" {% if reddit_time == "all" %}selected{% endif %}>Lebenslang</option>
+                    </select>
+                </label>
+
+                <label>
+                    Scrollrunden
+                    <input name="browser_scroll_rounds" value="{{ browser_scroll_rounds }}" type="number" min="1" max="500">
+                </label>
+
+                <label>
+                    Pause pro Scroll in ms
+                    <input name="browser_scroll_pause_ms" value="{{ browser_scroll_pause_ms }}" type="number" min="300" max="10000">
+                </label>
+
+                <label>
+                    Ziele pro Durchlauf
+                    <input name="target_limit_per_run" value="{{ target_limit_per_run }}" type="number" min="1" max="500">
+                </label>
+
+                <label>
+                    Pause zwischen Zielen in ms
+                    <input name="delay_between_targets_ms" value="{{ delay_between_targets_ms }}" type="number" min="0" max="60000">
+                </label>
+
+                <label class="checkbox">
+                    <input type="checkbox" name="allow_nsfw" {% if allow_nsfw %}checked{% endif %}>
+                    NSFW erlauben, sofern öffentlich erreichbar
+                </label>
+
+                <label class="checkbox">
+                    <input type="checkbox" name="save_metadata" {% if save_metadata %}checked{% endif %}>
+                    Metadaten speichern (.json)
+                </label>
+
+                <button type="submit">Speichern</button>
+            </form>
+        </section>
+
+        <section class="columns">
+            <div class="card">
+                <h2>User</h2>
+                <form method="post" action="/targets/add" class="inline-form">
+                    <input type="hidden" name="target_type" value="user">
+                    <input name="name" placeholder="username oder reddit.com/user/name">
+                    <button type="submit">Hinzufügen</button>
+                </form>
+
+                <form method="post" action="/targets/import" enctype="multipart/form-data" class="import-form">
+                    <input type="hidden" name="target_type" value="user">
+                    <input type="file" name="file" accept=".txt,text/plain" required>
+                    <button type="submit">User-TXT importieren</button>
+                </form>
+
+                
+<div class="tools-row">
+    <a class="tool-btn" href="/targets/export/user">Export TXT</a>
+
+    <form method="post" action="/targets/clear" onsubmit="return confirm('Really delete all users?')">
+        <input type="hidden" name="target_type" value="user">
+        <button class="danger" type="submit">Delete All</button>
+    </form>
+</div>
+
+<input class="search-input" type="text" placeholder="Search users..." oninput="filterList(this, 'user-list')">
+
+<p class="count">{{ users|length }} users added</p>
+
+                <div id="user-list" class="list {% if users|length >= 5 %}scrollable{% endif %}">
+                    {% for user in users %}
+                    <form method="post" action="/targets/delete" class="list-item">
+                        <span>u/{{ user.name }}</span>
+                        <input type="hidden" name="target_id" value="{{ user.id }}">
+                        <button type="submit">Entfernen</button>
+                    </form>
+                    {% else %}
+                    <p class="empty">Noch keine users added.</p>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <div class="card">
+                <h2>Subreddits</h2>
+                <form method="post" action="/targets/add" class="inline-form">
+                    <input type="hidden" name="target_type" value="subreddit">
+                    <input name="name" placeholder="subreddit oder reddit.com/r/name">
+                    <button type="submit">Hinzufügen</button>
+                </form>
+
+                <form method="post" action="/targets/import" enctype="multipart/form-data" class="import-form">
+                    <input type="hidden" name="target_type" value="subreddit">
+                    <input type="file" name="file" accept=".txt,text/plain" required>
+                    <button type="submit">Subreddit-TXT importieren</button>
+                </form>
+
+                
+<div class="tools-row">
+    <a class="tool-btn" href="/targets/export/subreddit">Export TXT</a>
+
+    <form method="post" action="/targets/clear" onsubmit="return confirm('Really delete all subreddits?')">
+        <input type="hidden" name="target_type" value="subreddit">
+        <button class="danger" type="submit">Delete All</button>
+    </form>
+</div>
+
+<input class="search-input" type="text" placeholder="Search subreddits..." oninput="filterList(this, 'subreddit-list')">
+
+<p class="count">{{ subreddits|length }} subreddits added</p>
+
+                <div id="subreddit-list" class="list {% if subreddits|length >= 5 %}scrollable{% endif %}">
+                    {% for subreddit in subreddits %}
+                    <form method="post" action="/targets/delete" class="list-item">
+                        <span>r/{{ subreddit.name }}</span>
+                        <input type="hidden" name="target_id" value="{{ subreddit.id }}">
+                        <button type="submit">Entfernen</button>
+                    </form>
+                    {% else %}
+                    <p class="empty">Noch keine subreddits added.</p>
+                    {% endfor %}
+                </div>
+            </div>
+        </section>
+
+        <section class="card">
+            <div class="log-header">
+                <h2>Logs</h2>
+                <form method="post" action="/logs/clear">
+                    <button type="submit">Logs löschen</button>
+                </form>
+            </div>
+            <div id="logs" class="logs"></div>
+        </section>
+    </main>
+
+    <script src="/static/app.js"></script>
+</body>
+</html>
